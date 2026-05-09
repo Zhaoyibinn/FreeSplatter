@@ -51,20 +51,23 @@ def save_gaussian(latent, gs_vis_path, model, opacity_threshold=None, pad_2dgs_s
         scaling = scaling[index]
         rotation = rotation[index]
     
-    # transform gaussians from reference view to world view
-    cam2world = create_camera_to_world(torch.tensor([0, -2, 0]), camera_system='opencv').to(latent)
-    R, T = cam2world[:3, :3], cam2world[:3, 3].reshape(1, 3)
-    xyz = xyz @ R.T + T
-    rotation = rotation.detach().cpu().numpy()
-    rotation = Rotation.from_quat(rotation[:, [1, 2, 3, 0]]).as_matrix()
-    rotation = R.detach().cpu().numpy() @ rotation
-    rotation = Rotation.from_matrix(rotation).as_quat()[:, [3, 0, 1, 2]]
-    rotation = torch.from_numpy(rotation).to(latent)
+    # # transform gaussians from reference view to world view
+    # cam2world = create_camera_to_world(torch.tensor([0, -2, 0]), camera_system='opencv').to(latent)
+    # R, T = cam2world[:3, :3], cam2world[:3, 3].reshape(1, 3)
+    # xyz = xyz @ R.T + T
+    # rotation = rotation.detach().cpu().numpy()
+    # rotation = Rotation.from_quat(rotation[:, [1, 2, 3, 0]]).as_matrix()
+    # rotation = R.detach().cpu().numpy() @ rotation
+    # rotation = Rotation.from_matrix(rotation).as_quat()[:, [3, 0, 1, 2]]
+    # rotation = torch.from_numpy(rotation).to(latent)
     
-    # pad 2DGS with an additional z-scale for visualization
-    if scaling.shape[-1] == 2 and pad_2dgs_scale:
-        z_scaling = inv_sigmoid(torch.ones_like(scaling[:, :1]) * 0.001)
-        scaling = torch.cat([scaling, z_scaling], dim=-1)
+    # # pad 2DGS with an additional z-scale for visualization
+    # if scaling.shape[-1] == 2 and pad_2dgs_scale:
+    #     z_scaling = inv_sigmoid(torch.ones_like(scaling[:, :1]) * 0.001)
+    #     scaling = torch.cat([scaling, z_scaling], dim=-1)
+
+
+
     pc_vis = model.gs_renderer.gaussian_model.set_data(
         xyz.float(), features.float(), scaling.float(), rotation.float(), opacity.float())
     pc_vis.save_ply_vis(gs_vis_path)
@@ -105,23 +108,23 @@ class FreeSplatterRunner:
         )
         self.zero123plus_v12 = pipeline.to(device)
 
-        pipeline = HunYuan3D_MVD_Std_Pipeline.from_pretrained(
-            './ckpts/Hunyuan3D-1/mvd_std',
-            torch_dtype=torch.float16,
-            use_safetensors=True,
-        )
-        self.hunyuan3d_mvd_std = pipeline.to(device)
+        # pipeline = HunYuan3D_MVD_Std_Pipeline.from_pretrained(
+        #     './ckpts/Hunyuan3D-1/mvd_std',
+        #     torch_dtype=torch.float16,
+        #     use_safetensors=True,
+        # )
+        # self.hunyuan3d_mvd_std = pipeline.to(device)
 
-        # freesplatter
-        config_file = 'configs/freesplatter-object.yaml'
-        ckpt_path = hf_hub_download('TencentARC/FreeSplatter', repo_type='model', filename='freesplatter-object.safetensors', local_dir='./ckpts/FreeSplatter')
-        model = instantiate_from_config(OmegaConf.load(config_file).model)
-        state_dict = {}
-        with safe_open(ckpt_path, framework="pt", device="cpu") as f:
-            for key in f.keys():
-                state_dict[key] = f.get_tensor(key)
-        model.load_state_dict(state_dict, strict=True)
-        self.freesplatter = model.eval().to(device)
+        # # freesplatter
+        # config_file = 'configs/freesplatter-object.yaml'
+        # ckpt_path = hf_hub_download('TencentARC/FreeSplatter', repo_type='model', filename='freesplatter-object.safetensors', local_dir='./ckpts/FreeSplatter')
+        # model = instantiate_from_config(OmegaConf.load(config_file).model)
+        # state_dict = {}
+        # with safe_open(ckpt_path, framework="pt", device="cpu") as f:
+        #     for key in f.keys():
+        #         state_dict[key] = f.get_tensor(key)
+        # model.load_state_dict(state_dict, strict=True)
+        # self.freesplatter = model.eval().to(device)
 
         config_file = 'configs/freesplatter-object-2dgs.yaml'
         ckpt_path = hf_hub_download('TencentARC/FreeSplatter', repo_type='model', filename='freesplatter-object-2dgs.safetensors', local_dir='./ckpts/FreeSplatter')
@@ -240,6 +243,7 @@ class FreeSplatterRunner:
         gs_type='2DGS',
         mesh_reduction=0.5,
         cache_dir=None,
+        save_path = None,
     ):
         torch.cuda.empty_cache()
 
@@ -254,8 +258,12 @@ class FreeSplatterRunner:
             image = Image.open(image_file)
             w, h = image.size
 
-            image_rgba = self.run_segmentation(image)
+            # image_rgba = self.run_segmentation(image)
             if image.mode == 'RGBA':
+                image_rgba = image
+            else:
+                image_rgba = image.convert('RGBA')
+            if image_rgba.mode == 'RGBA':
                 image, alpha = rgba_to_white_background(image_rgba)
                 image = v2.functional.center_crop(image, min(h, w))
                 alpha = v2.functional.center_crop(alpha, min(h, w))
@@ -277,10 +285,15 @@ class FreeSplatterRunner:
         # run reconstruction
         legends = [f'V{i}' for i in range(1, 1+len(images))]
 
-        gs_vis_path, video_path, mesh_fine_path, fig = self.run_freesplatter_object(
-            images, alphas, legends=legends, gs_type=gs_type, mesh_reduction=mesh_reduction)
-
-        return images_vis, gs_vis_path, video_path, mesh_fine_path, fig
+        # gs_vis_path, video_path, mesh_fine_path, fig = self.run_freesplatter_object(
+        #     images, alphas, legends=legends, gs_type=gs_type, mesh_reduction=mesh_reduction)
+        import time
+        start = time.time()
+        gaussians, c2ws_pred, focals_pred = self.run_freesplatter_object(
+            images, alphas, legends=legends, gs_type=gs_type, mesh_reduction=mesh_reduction,save_path = save_path)
+        print(time.time() - start)
+        # return images_vis, gs_vis_path, video_path, mesh_fine_path, fig
+        return images_vis, gaussians, c2ws_pred, focals_pred
     
     def run_freesplatter_object(
         self, 
@@ -289,9 +302,13 @@ class FreeSplatterRunner:
         legends=None, 
         gs_type='2DGS', 
         mesh_reduction=0.5,
+        save_path = None
     ):
         torch.cuda.empty_cache()
         device = self.device
+
+        if save_path!=None:
+            self.output_dir = save_path
 
         freesplatter = self.freesplatter_2dgs if gs_type == '2DGS' else self.freesplatter
 
@@ -303,18 +320,24 @@ class FreeSplatterRunner:
         t1 = time.time()
 
         # estimate camera parameters and visualize
+        # focal = 1274.2
+        # focals = torch.tensor([focal,focal,focal])
+        # estimate camera parameters and visualize
         c2ws_pred, focals_pred = freesplatter.estimate_poses(images, gaussians, masks=alphas, use_first_focal=True, pnp_iter=10)
+        # return gaussians, c2ws_pred, focals_pred
         fig = self.visualize_cameras_object(images, c2ws_pred, focals_pred, legends=legends)
         t2 = time.time()
         
         # save gaussians
-        gs_vis_path = os.path.join(self.output_dir, 'gs_vis.ply')
-        save_gaussian(gaussians, gs_vis_path, freesplatter, opacity_threshold=5e-3, pad_2dgs_scale=True)
-        print(f'Save gaussian at {gs_vis_path}')
+        # gs_vis_path = os.path.join(self.output_dir, 'gs_vis.ply')
+        # save_gaussian(gaussians, gs_vis_path, freesplatter, opacity_threshold=5e-3, pad_2dgs_scale=True)
+        # print(f'Save gaussian at {gs_vis_path}')
+        
 
         # render video
         with torch.inference_mode():
             c2ws_video = get_circular_cameras(N=120, elevation=0, radius=2.0, normalize=True).to(device)
+            c2ws_video = c2ws_pred
             fx = fy = focals_pred.mean() / 512.0
             cx = cy = torch.ones_like(fx) * 0.5
             fxfycxcy_video = torch.tensor([fx, fy, cx, cy]).unsqueeze(0).repeat(c2ws_video.shape[0], 1).to(device)
@@ -358,11 +381,13 @@ class FreeSplatterRunner:
 
             fusion_c2ws = c2ws_fusion.detach().cpu().numpy()
 
-            mesh_path = os.path.join(self.output_dir, 'mesh.obj')
-            rgbd_to_mesh(
-                fusion_images, fusion_depths, fusion_c2ws, fov, mesh_path, cam_elev_thr=-90)    # use all angles for tsdf fusion
-            print(f'Save mesh at {mesh_path}')
+            # mesh_path = os.path.join(self.output_dir, 'mesh.obj')
+            # rgbd_to_mesh(
+            #     fusion_images, fusion_depths, fusion_c2ws, fov, mesh_path, cam_elev_thr=-90)    # use all angles for tsdf fusion
+            # print(f'Save mesh at {mesh_path}')
             t4 = time.time()
+
+        return gaussians, c2ws_pred, focals_pred
 
         # optimize texture
         cam_pos = c2ws_fusion[:, :3, 3].cpu().numpy()
@@ -493,10 +518,12 @@ class FreeSplatterRunner:
         # estimate camera parameters
         c2ws_pred, focals_pred = freesplatter.estimate_poses(images, gaussians, use_first_focal=True, pnp_iter=10)
         # rescale cameras to make the baseline equal to 1.0
+       
         baseline_pred = (c2ws_pred[:, :3, 3] - c2ws_pred[:1, :3, 3]).norm() + 1e-2
         scale_factor = 1.0 / baseline_pred
         c2ws_pred = c2ws_pred.clone()
         c2ws_pred[:, :3, 3] *= scale_factor
+        return gaussians, c2ws_pred, focals_pred
         # visualize cameras
         fig = self.visualize_cameras_scene(images, c2ws_pred, focals_pred, legends=legends)
         t2 = time.time()

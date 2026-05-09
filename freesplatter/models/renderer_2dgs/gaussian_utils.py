@@ -282,11 +282,11 @@ class GaussianModel:
         scales = torch.log(self.get_scaling)
         scales = scales.detach().cpu().numpy()
 
-        rot_mat_vis = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
-        xyzs = xyzs @ rot_mat_vis.T
+        # rot_mat_vis = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
+        # xyzs = xyzs @ rot_mat_vis.T
         rotations = self._rotation.detach().cpu().numpy()
         rotations = R.from_quat(rotations[:, [1,2,3,0]]).as_matrix()
-        rotations = rot_mat_vis @ rotations
+        # rotations = rot_mat_vis @ rotations
         rotations = R.from_matrix(rotations).as_quat()[:, [3,0,1,2]]
 
         dtype_full = [(attribute, 'f4') for attribute in self.construct_list_of_attributes(0)]

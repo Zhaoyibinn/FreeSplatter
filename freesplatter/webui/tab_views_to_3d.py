@@ -8,12 +8,12 @@ from .gradio_customgs import CustomGS
 
 
 def create_interface_views_to_3d(freesplatter_api):
-    example_root = 'examples/views_to_3d'
-    examples = []
-    for dir in os.listdir(example_root):
-        sample_dir = os.path.join(example_root, dir)
-        input_files = sorted(glob.glob(f'{sample_dir}/*.png')+glob.glob(f'{sample_dir}/*.jpg'))
-        examples.append(input_files)
+    # example_root = 'examples/views_to_3d'
+    # examples = []
+    # for dir in os.listdir(example_root):
+    #     sample_dir = os.path.join(example_root, dir)
+    #     input_files = sorted(glob.glob(f'{sample_dir}/*.png')+glob.glob(f'{sample_dir}/*.jpg'))
+    #     examples.append(input_files)
 
     var_dict = dict()
     with gr.Blocks(analytics_enabled=False) as interface:
@@ -71,16 +71,16 @@ def create_interface_views_to_3d(freesplatter_api):
                 def set_gallery_images(*images):
                     return list(images)
 
-                gr.Examples(
-                    examples=examples,
-                    fn=set_gallery_images,
-                    inputs=[snapshot_1, snapshot_2, snapshot_3, snapshot_4],
-                    outputs=[var_dict['image_files']],
-                    run_on_click=True,
-                    cache_examples=False,
-                    label='Examples (click one of the rows below to start)',
-                    examples_per_page=5,
-                )
+                # gr.Examples(
+                #     examples=examples,
+                #     fn=set_gallery_images,
+                #     inputs=[snapshot_1, snapshot_2, snapshot_3, snapshot_4],
+                #     outputs=[var_dict['image_files']],
+                #     run_on_click=True,
+                #     cache_examples=False,
+                #     label='Examples (click one of the rows below to start)',
+                #     examples_per_page=5,
+                # )
 
             with gr.Column(scale=1):
                 var_dict['out_pose'] = gr.Plot(

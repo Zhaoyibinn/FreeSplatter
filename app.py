@@ -1,4 +1,5 @@
 import os
+# os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com'
 if 'OMP_NUM_THREADS' not in os.environ:
     os.environ['OMP_NUM_THREADS'] = '16'
 import torch
@@ -13,7 +14,7 @@ from freesplatter.webui.tab_views_to_scene import create_interface_views_to_scen
 
 
 os.makedirs('./ckpts/Hunyuan3D-1', exist_ok=True)
-snapshot_download('tencent/Hunyuan3D-1', repo_type='model', local_dir='./ckpts/Hunyuan3D-1')
+# snapshot_download('tencent/Hunyuan3D-1', repo_type='model', local_dir='./ckpts/Hunyuan3D-1')
 
 torch.set_grad_enabled(False)
 device = torch.device('cuda')

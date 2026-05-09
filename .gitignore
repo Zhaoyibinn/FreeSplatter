@@ -39,3 +39,14 @@ rebuttal/
 apps/
 *.sh
 run.py
+
+outputs_BMVS
+outputs_dtu
+outputs_replica
+
+DTU
+test.ply
+test.png
+ckpts
+output*
+checkpoints

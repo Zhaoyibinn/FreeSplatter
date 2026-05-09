@@ -1,0 +1,17 @@
+# 如何从图片生成Colmap格式的场景
+完整流程参考forward.bash
+## 运行主程序
+运行main.py
+需要传入的参数有output_dir和data_root_dir
+在data_root_dir下面需要迭代的场景在main.py里面修改，也可以通过scan参数指定
+默认图片在images文件夹下存储
+
+## 转换到Colmap格式
+运行trans2colmap.py，主要目的是为了生成Colmap格式的txt
+需要传入的参数有scan和root_path，这里的root_path也就是上面的output_dir
+
+## Colmap格式文件的转存
+运行copy2colmap.py
+需要输入的参数是scan、root_path、output_dir
+其中的output_dir是前面的output_dir
+root_path是前面的data_root_dir

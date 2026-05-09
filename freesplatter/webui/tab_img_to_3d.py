@@ -102,13 +102,13 @@ def create_interface_img_to_3d(segmentation_api, freesplatter_api, model='Zero12
                 with gr.Row(visible=False):
                     var_dict['model'] = gr.Textbox(value=model, label='Model')
 
-                gr.Examples(
-                    examples='examples/img_to_3d',
-                    inputs=var_dict['in_image'],
-                    cache_examples=False,
-                    label='Examples (click one of the images below to start)',
-                    examples_per_page=21,
-                )
+                # gr.Examples(
+                #     examples='examples/img_to_3d',
+                #     inputs=var_dict['in_image'],
+                #     cache_examples=False,
+                #     label='Examples (click one of the images below to start)',
+                #     examples_per_page=21,
+                # )
 
             with gr.Column(scale=1):
                 var_dict['out_multiview'] = gr.Image(
