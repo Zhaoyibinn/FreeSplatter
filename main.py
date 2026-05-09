@@ -82,7 +82,7 @@ for scan in ["office0","office1","office2","office3","office4","room0","room1","
     images_vis, gaussians, c2ws_pred, focals_pred = runner.run_views_to_3d(img_path_list,cache_dir="",save_path=scan_output_dir)
     # images_vis, gs_vis_path, video_path, mesh_fine_path, fig = runner.run_views_to_3d(img_path_list,cache_dir="")
 
-    save_gaussian(gaussians, os.path.join(scan_output_dir,"GS.ply"), runner.freesplatter_2dgs, opacity_threshold=5e-3, pad_2dgs_scale=True)
+    save_gaussian(gaussians, os.path.join(scan_output_dir,"GS.ply"), runner.freesplatter_2dgs, opacity_threshold=None, pad_2dgs_scale=True)
     torch.save({
         "images": images_vis,
         "c2ws": c2ws_pred,

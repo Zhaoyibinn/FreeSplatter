@@ -73,6 +73,17 @@ def save_gaussian(latent, gs_vis_path, model, opacity_threshold=None, pad_2dgs_s
     pc_vis.save_ply_vis(gs_vis_path)
 
 
+def save_depth_tiffs(depth_frames, output_dir):
+    os.makedirs(output_dir, exist_ok=True)
+
+    if depth_frames.ndim == 4:
+        depth_frames = depth_frames[:, 0]
+
+    depth_frames = depth_frames.detach().cpu().numpy().astype(np.float32)
+    for idx, depth in enumerate(depth_frames):
+        Image.fromarray(depth, mode='F').save(os.path.join(output_dir, f'{idx:04d}.tiff'))
+
+
 class FreeSplatterRunner:
     def __init__(self, device):
         self.device = device
@@ -342,15 +353,21 @@ class FreeSplatterRunner:
             cx = cy = torch.ones_like(fx) * 0.5
             fxfycxcy_video = torch.tensor([fx, fy, cx, cy]).unsqueeze(0).repeat(c2ws_video.shape[0], 1).to(device)
 
-            video_frames = freesplatter.forward_renderer(
+            render_results = freesplatter.forward_renderer(
                 gaussians,
                 c2ws_video.unsqueeze(0),
                 fxfycxcy_video.unsqueeze(0),
-            )['image'][0].clamp(0, 1)
+            )
+            video_frames = render_results['image'][0].clamp(0, 1)
+            depth_frames = render_results['depth'][0]
 
         video_path = os.path.join(self.output_dir, 'gs.mp4')
         save_video(video_frames, video_path, fps=30)
         print(f'Save video at {video_path}')
+
+        depth_dir = os.path.join(self.output_dir, 'gs_depths')
+        save_depth_tiffs(depth_frames, depth_dir)
+        print(f'Save depth tiffs at {depth_dir}')
         t3 = time.time()
 
         # extract mesh
